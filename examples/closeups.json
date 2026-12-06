@@ -1,0 +1,124 @@
+[
+ {
+  "file": "examples/closeups/closeup_1.jpg",
+  "source": "dacl10k_v2_validation_0358.jpg",
+  "crop_box_xyxy": [
+   135,
+   0,
+   913,
+   778
+  ],
+  "labels": [
+   "crack"
+  ],
+  "other_dacl10k_labels_in_crop": [
+   "Cavity"
+  ]
+ },
+ {
+  "file": "examples/closeups/closeup_2.jpg",
+  "source": "dacl10k_v2_validation_0603.jpg",
+  "crop_box_xyxy": [
+   160,
+   0,
+   1120,
+   960
+  ],
+  "labels": [
+   "crack"
+  ],
+  "other_dacl10k_labels_in_crop": [
+   "Weathering"
+  ]
+ },
+ {
+  "file": "examples/closeups/closeup_3.jpg",
+  "source": "dacl10k_v2_validation_0582.jpg",
+  "crop_box_xyxy": [
+   709,
+   453,
+   2385,
+   2129
+  ],
+  "labels": [
+   "spallation"
+  ],
+  "other_dacl10k_labels_in_crop": []
+ },
+ {
+  "file": "examples/closeups/closeup_4.jpg",
+  "source": "dacl10k_v2_validation_0331.jpg",
+  "crop_box_xyxy": [
+   695,
+   287,
+   1131,
+   723
+  ],
+  "labels": [
+   "spallation",
+   "corrosion stain"
+  ],
+  "other_dacl10k_labels_in_crop": [
+   "Cavity"
+  ]
+ },
+ {
+  "file": "examples/closeups/closeup_5.jpg",
+  "source": "dacl10k_v2_validation_0065.jpg",
+  "crop_box_xyxy": [
+   462,
+   265,
+   793,
+   596
+  ],
+  "labels": [
+   "crack",
+   "spallation",
+   "exposed bars",
+   "corrosion stain"
+  ],
+  "other_dacl10k_labels_in_crop": []
+ },
+ {
+  "file": "examples/closeups/closeup_6.jpg",
+  "source": "dacl10k_v2_validation_0014.jpg",
+  "crop_box_xyxy": [
+   455,
+   177,
+   885,
+   606
+  ],
+  "labels": [
+   "corrosion stain"
+  ],
+  "other_dacl10k_labels_in_crop": [
+   "Weathering"
+  ]
+ },
+ {
+  "file": "examples/closeups/closeup_7.jpg",
+  "source": "dacl10k_v2_validation_0751.jpg",
+  "crop_box_xyxy": [
+   472,
+   470,
+   1053,
+   1051
+  ],
+  "labels": [
+   "efflorescence"
+  ],
+  "other_dacl10k_labels_in_crop": []
+ },
+ {
+  "file": "examples/closeups/closeup_8.jpg",
+  "source": "dacl10k_v2_validation_0914.jpg",
+  "crop_box_xyxy": [
+   248,
+   78,
+   604,
+   434
+  ],
+  "labels": [],
+  "other_dacl10k_labels_in_crop": []
+ }
+]

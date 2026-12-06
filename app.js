@@ -4,8 +4,9 @@
    1. prepare(): the photo is made into the same 224 x 224 input as in training
       (whole photo squeezed to 256 x 256 with bicubic resizing like Pillow, then the centre 224 x 224,
        RGB values / 255; the ImageNet normalisation is inside the .onnx file).
-   2. Both networks of the chosen task run on it (own CNN and ResNet-18).
+   2. Both networks of the chosen tab run on it (own CNN and ResNet-18).
    3. The probabilities are shown as bars (the tick on a bar = decision threshold tuned on validation photos).
+   Three tabs: networks trained on dacl10k bridge photos, on CODEBRIM close-ups, and on synthetic images.
 */
 "use strict";
 
@@ -14,9 +15,11 @@ ort.env.wasm.numThreads = 1;       // one thread: works on every simple web serv
 
 // ---------------------------------------------------------------- the models (numbers from the model cards)
 const MODES = {
-  real: {
+  real: {                          // dacl10k: whole bridge inspection photos
     classes: ["crack", "rust", "spalling"],
     kind: "sigmoid",               // one independent probability per label
+    examples: "examples/examples.json",
+    none: "No defect detected",
     models: [
       // real test mAP 0.746; thresholds tuned on real_val (crack, rust, spalling)
       { name: "ResNet-18", file: "models/resnet18_real.onnx", thresholds: [0.35, 0.45, 0.30] },
@@ -24,9 +27,26 @@ const MODES = {
       { name: "Own CNN", file: "models/own_cnn_real.onnx", thresholds: [0.25, 0.35, 0.30] },
     ],
   },
+  codebrim: {                      // CODEBRIM: close-up patches of bridge defects, 6 labels
+    classes: ["background", "crack", "spallation", "efflorescence", "exposed bars", "corrosion stain"],
+    kind: "sigmoid",
+    examples: "examples/closeups.json",
+    none: "No label detected",
+    wide: true,                    // longer label names
+    models: [
+      // ImageNet start, fine-tuned on all CODEBRIM training patches: test mAP 0.943 (seed 0);
+      // thresholds tuned on the CODEBRIM validation patches
+      { name: "ResNet-18", file: "models/codebrim_resnet18_imagenet.onnx",
+        thresholds: [0.95, 0.60, 0.85, 0.05, 0.55, 0.25] },
+      // synthetic pre-training, then all CODEBRIM training patches: test mAP 0.906 (seed 0)
+      { name: "Own CNN", file: "models/codebrim_own_cnn_synthetic.onnx",
+        thresholds: [0.75, 0.65, 0.45, 0.25, 0.25, 0.20] },
+    ],
+  },
   synthetic: {
     classes: ["pristine", "crack", "rust", "spalling"],
     kind: "softmax",               // exactly one class, probabilities add up to 1
+    examples: "examples/examples.json",
     models: [
       { name: "ResNet-18", file: "models/resnet18_finetuned_synthetic.onnx" },   // synthetic test accuracy 0.866
       { name: "Own CNN", file: "models/own_cnn_synthetic.onnx" },                // synthetic test accuracy 0.853
@@ -209,18 +229,18 @@ const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 function card(model, cfg, res) {
   const el = document.createElement("article");
-  el.className = "card";
+  el.className = cfg.wide ? "card wide" : "card";
   const top = res.probs.indexOf(Math.max(...res.probs));
   let verdict;
   if (cfg.kind === "sigmoid") {
     const hits = cfg.classes.filter((c, k) => res.probs[k] >= model.thresholds[k]);
     verdict = hits.length ? `<p class="verdict">${cap(hits.join(" + "))}</p>`
-                          : `<p class="verdict none">No defect detected</p>`;
+                          : `<p class="verdict none">${cfg.none}</p>`;
   } else {
     verdict = `<p class="verdict">${cap(cfg.classes[top])}</p>`;
   }
   const rows = cfg.classes.map((c, k) => {
-    const p = res.probs[k];
+    const p = Math.min(1, Math.max(0, res.probs[k]));   // the fast sigmoid can give -0.0000001: show it as 0 %
     const hit = cfg.kind === "sigmoid" ? p >= model.thresholds[k] : k === top;
     const tick = cfg.kind === "sigmoid" ? `<span class="tick" style="left:${model.thresholds[k] * 100}%"></span>` : "";
     return `<div class="row${hit ? " hit" : ""}"><span class="name">${c}</span>` +
@@ -289,7 +309,38 @@ function setMode(m) {
   mode = m;
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === m)));
   MODES[m].models.forEach((model) => getSession(model.file));   // start loading in the background
-  run();
+  run();                           // the photo on screen stays; it is analysed by this tab's networks
+  return showExamples(MODES[m].examples);
+}
+
+// ---------------------------------------------------------------- example pictures (each tab has its own set)
+const exampleSets = {};            // file -> promise of the list of examples (each list is loaded once)
+let shownExamples = null;          // the set on screen now
+
+function loadExamples(file) {
+  if (!exampleSets[file]) exampleSets[file] = fetch(file).then((r) => r.json());
+  return exampleSets[file];
+}
+
+async function showExamples(file) {
+  if (shownExamples === file) return;
+  shownExamples = file;
+  const examples = await loadExamples(file);
+  if (shownExamples !== file) return;            // the tab was changed again while loading
+  const box = $("examples");
+  box.replaceChildren();
+  examples.forEach((ex) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    const label = ex.labels.length ? ex.labels.join(" + ") : "none";
+    b.innerHTML = `<img src="${ex.file}" alt="Example: ${label}">`;
+    b.title = "Example: " + label;
+    b.addEventListener("click", async () => {
+      clearActive(); b.classList.add("active");
+      useImage(await (await fetch(ex.file)).blob(), ex);
+    });
+    box.appendChild(b);
+  });
 }
 
 // ---------------------------------------------------------------- page set-up
@@ -311,45 +362,35 @@ async function init() {
     if (item) { clearActive(); useImage(item.getAsFile(), null); }
   });
 
-  const examples = await (await fetch("examples/examples.json")).json();
-  const box = $("examples");
-  examples.forEach((ex) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    const label = ex.labels.length ? ex.labels.join(" + ") : "none";
-    b.innerHTML = `<img src="${ex.file}" alt="Example: ${label}">`;
-    b.title = "Example: " + label;
-    b.addEventListener("click", async () => {
-      clearActive(); b.classList.add("active");
-      useImage(await (await fetch(ex.file)).blob(), ex);
-    });
-    box.appendChild(b);
-  });
-
+  // first tab: ?mode=codebrim or ?mode=synthetic in the address, otherwise the dacl10k tab
+  const params = new URLSearchParams(location.search);
+  const start = MODES[params.get("mode")] ? params.get("mode") : "real";
   $("status").dataset.loading = "1";
-  setMode("real");
+  await setMode(start);
+  if (params.has("example")) $("examples").children[Number(params.get("example")) - 1]?.click();   // e.g. ?example=6
   try {
-    await Promise.all(MODES.real.models.map((m) => getSession(m.file)));
+    await Promise.all(MODES[start].models.map((m) => getSession(m.file)));
     if ($("status").dataset.loading) setStatus("");    // do not wipe a message that came later
   } catch (err) {
     if (!current) setStatus("The networks could not be loaded (" + err.message + "). Offline: start the page with start_demo.bat.", true);
   }
-  const params = new URLSearchParams(location.search);
-  if (params.has("mode")) setMode(params.get("mode") === "synthetic" ? "synthetic" : "real");
-  if (params.has("example")) box.children[Number(params.get("example")) - 1]?.click();   // e.g. ?example=6
-  if (params.has("selftest")) selfTest(examples);
+  if (params.has("selftest")) selfTest();
 }
 
 function clearActive() { document.querySelectorAll(".examples button").forEach((b) => b.classList.remove("active")); }
 
 // ---------------------------------------------------------------- self-test (index.html?selftest): used to check browser = Python
-async function selfTest(examples) {
+async function selfTest() {
+  // every network of every tab on every example picture (photos and close-ups)
   const results = [];
-  for (const ex of examples) {
-    const tensor = await prepare(await (await fetch(ex.file)).blob());
-    const row = { file: ex.file };
-    for (const m of [...MODES.real.models, ...MODES.synthetic.models]) row[m.file] = (await predict(m, tensor)).probs;
-    results.push(row);
+  const allModels = Object.values(MODES).flatMap((cfg) => cfg.models);
+  for (const set of ["examples/examples.json", "examples/closeups.json"]) {
+    for (const ex of await loadExamples(set)) {
+      const tensor = await prepare(await (await fetch(ex.file)).blob());
+      const row = { file: ex.file };
+      for (const m of allModels) row[m.file] = (await predict(m, tensor)).probs;
+      results.push(row);
+    }
   }
   const pre = document.createElement("pre");
   pre.id = "selftest";

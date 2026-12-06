@@ -6,6 +6,7 @@
   --track: #e9eef5;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* otherwise "display: grid" below shows the empty result box at start */
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: #ffffff; color: var(--ink);
@@ -47,6 +48,7 @@ figcaption { margin-top: 10px; font-size: 15px; }
 .verdict { margin: 0 0 14px; font-size: 20px; font-weight: 600; color: var(--blue); }
 .verdict.none { color: var(--ink); }
 .row { display: grid; grid-template-columns: 70px 1fr 42px; gap: 10px; align-items: center; margin: 8px 0; font-size: 15px; }
+.card.wide .row { grid-template-columns: 116px 1fr 42px; }   /* CODEBRIM: longer label names */
 .row.hit .name { font-weight: 600; }
 .bar { position: relative; height: 8px; background: var(--track); }
 .fill { display: block; height: 100%; background: var(--blue); }
@@ -62,6 +64,6 @@ figcaption { margin-top: 10px; font-size: 15px; }
   .examples { grid-template-columns: repeat(4, 1fr); }
   .result { grid-template-columns: minmax(0, 1fr); gap: 20px; }
 }
-@media (max-width: 420px) {
+@media (max-width: 600px) {
   .cards { grid-template-columns: 1fr; }
 }

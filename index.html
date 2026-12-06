@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Concrete Defect Recognition</title>
-  <meta name="description" content="Recognise crack, rust and spalling in photos of concrete with two neural networks, directly in the browser.">
+  <meta name="description" content="Recognise concrete defects in bridge photos with two neural networks, trained on dacl10k, CODEBRIM or synthetic images, directly in the browser.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,7 +15,8 @@
 
   <main class="wrap">
     <nav class="tabs" role="tablist" aria-label="Task">
-      <button type="button" role="tab" data-mode="real" aria-selected="true">Trained on real photos</button>
+      <button type="button" role="tab" data-mode="real" aria-selected="true">Trained on bridge photos (dacl10k)</button>
+      <button type="button" role="tab" data-mode="codebrim" aria-selected="false">Trained on close-ups (CODEBRIM)</button>
       <button type="button" role="tab" data-mode="synthetic" aria-selected="false">Trained on synthetic images</button>
     </nav>
 
@@ -40,7 +41,8 @@
   </main>
 
   <footer class="wrap foot">
-    Example photos: dacl10k (Flotzinger et al., WACV 2024), CC BY-NC 4.0.
+    Example photos: dacl10k (Flotzinger et al., WACV 2024), CC BY-NC 4.0; the close-ups are cut from them.<br>
+    CODEBRIM networks: trained on CODEBRIM (Mundt et al., CVPR 2019), for non-commercial research and teaching only.
   </footer>
 
   <script src="ort/ort.wasm.min.js"></script>

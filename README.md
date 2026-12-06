@@ -1,7 +1,9 @@
 # Concrete defect recognition: live demo website
 
-Upload a photo of concrete. Our **own CNN** and the fine-tuned **ResNet-18** say whether they see
-**crack, rust or spalling**, side by side. Everything runs **inside the browser** (ONNX Runtime Web).
+Upload a photo of concrete. Our **own CNN** and the fine-tuned **ResNet-18** say which defects they see,
+side by side: trained on whole bridge photos (**dacl10k**: crack, rust, spalling), on close-ups (**CODEBRIM**:
+background, crack, spallation, efflorescence, exposed bars, corrosion stain) or on synthetic images.
+Everything runs **inside the browser** (ONNX Runtime Web).
 There is no server-side computation, the photo never leaves the computer, and no internet is needed.
 
 ## Start it (offline, on your laptop)
@@ -14,17 +16,27 @@ because browsers do not allow a page opened from the disk to load the network fi
 
 Useful addresses:
 - `http://localhost:8000/?example=6` opens example 6 directly (1–8, in the order shown on the page).
-- `http://localhost:8000/?mode=synthetic` starts in the synthetic tab.
+- `http://localhost:8000/?mode=codebrim` or `?mode=synthetic` starts in that tab (combine: `?mode=codebrim&example=5`).
 
 ## What it shows
 
-| Task | Networks | Output |
+| Tab | Networks | Output |
 |---|---|---|
-| Trained on real photos (default) | ResNet-18 (ImageNet → synthetic → real, test mAP 0.746) and own CNN (synthetic → real, mAP 0.704) | a probability per label. A label is *detected* when it passes the threshold tuned on real_val (tick on the bar): ResNet 0.35 / 0.45 / 0.30, own CNN 0.25 / 0.35 / 0.30 for crack / rust / spalling |
+| Trained on bridge photos (dacl10k), default | ResNet-18 (ImageNet → synthetic → dacl10k, test mAP 0.746) and own CNN (synthetic → dacl10k, mAP 0.704) | a probability per label. A label is *detected* when it passes the threshold tuned on real_val (tick on the bar): ResNet 0.35 / 0.45 / 0.30, own CNN 0.25 / 0.35 / 0.30 for crack / rust / spalling |
+| Trained on close-ups (CODEBRIM) | ResNet-18 (ImageNet → CODEBRIM, test mAP 0.943 on 632 patches) and own CNN (synthetic → CODEBRIM, mAP 0.906); for each network its best start in the project, all CODEBRIM training patches, seed 0 | a probability per label (6 labels). Thresholds tuned on the CODEBRIM validation patches: ResNet 0.95 / 0.60 / 0.85 / 0.05 / 0.55 / 0.25, own CNN 0.75 / 0.65 / 0.45 / 0.25 / 0.25 / 0.20 for background / crack / spallation / efflorescence / exposed bars / corrosion stain |
 | Trained on synthetic images | ResNet-18 (synthetic test accuracy 0.866) and own CNN (0.853), trained only on synthetic images | one of pristine / crack / rust / spalling |
 
-The 8 example photos are dacl10k **test** photos, chosen by their annotated label with a fixed random seed,
-**not** by whether the networks get them right. The page shows this expert label (the correct answer) under the photo.
+The 8 example photos (dacl10k and synthetic tabs) are dacl10k **test** photos, chosen by their annotated label with a
+fixed random seed, **not** by whether the networks get them right. The page shows this expert label (the correct answer)
+under the photo.
+
+The CODEBRIM licence does not allow sharing its images, so the CODEBRIM tab has its own 8 **close-ups cut from dacl10k
+test photos** (`examples/closeups/`, at most 500 px). They were picked by label and by how clearly the defect is visible
+(candidates in a fixed random order, seed 0), without looking at any prediction. Their expert label comes from the
+dacl10k annotation inside the crop: Crack / ACrack → crack, Spalling → spallation, Efflorescence → efflorescence,
+ExposedRebars → exposed bars, Rust → corrosion stain, no damage at all → background (`examples/closeups.json` lists the
+source photo and crop box of each). The CODEBRIM networks never saw these pictures, and dacl10k photos look different
+from CODEBRIM patches, so some answers are wrong: that is honest and good for the discussion.
 
 The photo is prepared exactly as in training: the whole photo is squeezed to 256 × 256 (bicubic, like Pillow),
 then the centre 224 × 224 is taken.
@@ -35,6 +47,8 @@ then the centre 224 × 224 is taken.
   That is honest and leads to the discussion of the scores.
 - Switch to **Trained on synthetic images** and click a real photo. Networks trained only on synthetic images are often wrong
   on real photos: this is the domain gap.
+- Open the **CODEBRIM** tab and click the close-ups, then upload a whole photo there: networks trained on close-ups
+  expect a close-up.
 - Upload a phone photo of a wall or bridge (or paste one with Ctrl + V).
 
 ## Checks that were done (22 Nov 2026)
@@ -45,9 +59,17 @@ then the centre 224 × 224 is taken.
   synthetic own CNN on one real photo, with the same top class. The reason: Python reads JPEGs with Pillow's
   reduced-size decoding, while the browser decodes at full size and then shrinks.
 
+## Checks for the CODEBRIM tab (6 Dec 2026)
+
+- The two CODEBRIM ONNX files in Python on the 632 CODEBRIM test patches: ResNet-18 mAP 0.9425 and own CNN 0.9058,
+  the same as the saved results to within 0.0003 (training measured in half precision on the GPU).
+- Browser (Microsoft Edge, `?selftest`) vs Python, all 6 networks on all 16 example pictures (8 photos + 8 close-ups):
+  **the same decision in 96 of 96 cases**. On the close-ups the probabilities agree to within 0.0004 (they are small
+  enough that no reduced-size decoding happens); on the whole photos the differences are as described above.
+
 ## Online (Netlify)
 
-The folder is a plain static website (about 115 MB, the largest file 45 MB). It is hosted from the GitHub
+The folder is a plain static website (about 170 MB, the largest file 45 MB). It is hosted from the GitHub
 repository <https://github.com/Bikalpa-gautam/SciML-Demo> with Netlify:
 
 1. On netlify.com: **Add new site → Import an existing project → GitHub** → choose `SciML-Demo`.
@@ -60,8 +82,9 @@ The supervisor agreed on 22 Nov 2026 to publish the demo with the trained networ
 ## Licences
 
 - **Code** (`index.html`, `style.css`, `app.js`, `serve.py`, `start_demo.bat`): MIT (see `LICENSE`).
-- **Example photos** (`examples/`): from dacl10k (Flotzinger et al., WACV 2024), licence **CC BY-NC 4.0**: credit the authors, non-commercial use only. Not covered by the MIT licence.
+- **Example photos** (`examples/`): from dacl10k (Flotzinger et al., WACV 2024), licence **CC BY-NC 4.0**: credit the authors, non-commercial use only. The close-ups in `examples/closeups/` are crops of dacl10k photos (changed: cropped and resized), same licence. Not covered by the MIT licence.
 - **Networks** (`models/`): trained by Bikalpa Gautam on the ETH course's synthetic images and on dacl10k photos; published with the supervisor's agreement for non-commercial teaching and research use.
+- **CODEBRIM networks** (`models/codebrim_*.onnx`): trained on the CODEBRIM dataset. Its licence allows sharing trained models that contain none of the data, under the same terms: **non-commercial research and educational use only**. No CODEBRIM image is included. Reference: M. Mundt, S. Majumder, S. Murali, P. Panetsos, V. Ramesh, "Meta-learning Convolutional Neural Architectures for Multi-target Concrete Defect Classification with the COncrete DEfect BRidge IMage Dataset", CVPR 2019.
 - **ONNX Runtime Web** (`ort/`): MIT licence, © Microsoft Corporation.
 
 ## Files
@@ -69,8 +92,9 @@ The supervisor agreed on 22 Nov 2026 to publish the demo with the trained networ
 | File | What it is |
 |---|---|
 | `index.html`, `style.css`, `app.js` | the page (plain HTML / CSS / JavaScript, no build step) |
-| `models/*.onnx` | the 4 networks, copied from `presentation/models/` (exported 25 Oct 2026) |
+| `models/*.onnx` | the 6 networks: 4 copied from `presentation/models/` (exported 25 Oct 2026), 2 CODEBRIM networks from `submission/models/codebrim_*` (exported 6 Dec 2026 by `scripts/export_codebrim_onnx.py`) |
 | `ort/` | ONNX Runtime Web 1.20.1 (MIT licence, Microsoft), the engine that runs `.onnx` files in the browser |
 | `examples/` | 8 dacl10k test photos (resized to at most 1280 px) and `examples.json` with their annotations |
+| `examples/closeups/` | 8 close-ups cut from dacl10k test photos for the CODEBRIM tab, and `examples/closeups.json` (source photo, crop box, expert label) |
 | `serve.py`, `start_demo.bat` | the small local web server for offline use |
 | `netlify.toml` | Netlify settings (no build step, correct file types for `.wasm` / `.mjs`) |
