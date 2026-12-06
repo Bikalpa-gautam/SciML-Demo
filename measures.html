@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How Sure Is the Network?</title>
+  <meta name="description" content="Six ways to score a neural network: what one confident mistake costs, and how the six measures change over 150 training epochs.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <h1>How Sure Is the Network?</h1>
+    <p>Bikalpa Gautam · <a href="./">back to the demo</a></p>
+  </header>
+
+  <main class="wrap">
+    <section class="block" aria-labelledby="h-one">
+      <h2 id="h-one">1 · What does one wrong answer cost?</h2>
+      <p>The photo shows rust, but the network answers crack. Move the slider: how sure is the network of its wrong answer?</p>
+      <div class="slider">
+        <label for="conf">Confidence in the wrong answer</label>
+        <input id="conf" type="range" min="0" max="1000" step="1" value="560">
+        <output id="confOut" for="conf"></output>
+      </div>
+      <div class="two">
+        <canvas id="costPlot" class="plot" role="img" aria-label="Cost of one wrong answer for three measures"></canvas>
+        <div>
+          <table class="readout" aria-live="polite">
+            <thead><tr><th>Measure</th><th>Cost</th><th>Upper limit</th></tr></thead>
+            <tbody>
+              <tr><td><i class="key" style="background:#111111"></i>Error</td><td id="cErr"></td><td>1</td></tr>
+              <tr><td><i class="key" style="background:#2e7d32"></i>Brier score</td><td id="cBrier"></td><td>2</td></tr>
+              <tr><td><i class="key" style="background:#1f5fa8"></i>Cross-entropy</td><td id="cCE"></td><td>none</td></tr>
+            </tbody>
+          </table>
+          <p id="equiv"></p>
+          <p class="small">The error counts a wrong answer as 1, however sure the network was. Brier score = 2p², cross-entropy = −ln(1 − p), where p is the confidence in the wrong answer and the rest goes to the true class.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="h-two">
+      <h2 id="h-two">2 · Six measures over 150 epochs</h2>
+      <p>Pick a measure, then drag the epoch slider (or the chart). Validation on 3,129 synthetic images, both networks trained with cross-entropy, seed 0.</p>
+      <nav class="tabs" id="measureTabs" role="tablist" aria-label="Measure"></nav>
+      <div class="legend"><span><i style="background:#c62828"></i>Own CNN</span><span><i style="background:#1f5fa8"></i>ResNet-18</span><span><i class="dot"></i>best epoch</span></div>
+      <canvas id="chart" class="plot" role="img" aria-label="Measure per epoch for both networks"></canvas>
+      <div class="slider">
+        <label for="epoch">Epoch</label>
+        <input id="epoch" type="range" min="1" max="150" step="1" value="150">
+        <output id="epochOut" for="epoch"></output>
+      </div>
+      <table class="readout" aria-live="polite">
+        <thead><tr><th>Network</th><th id="atHead">At epoch</th><th>Best</th><th>Best epoch</th></tr></thead>
+        <tbody id="readout"></tbody>
+      </table>
+      <p id="lesson"></p>
+    </section>
+
+    <p id="status" class="status" role="status"></p>
+  </main>
+
+  <footer class="wrap foot">
+    Numbers: validation measures saved after every epoch (notebook 05 of the project); nothing is computed again here except the formulas in part 1.
+  </footer>
+
+  <script src="measures.js"></script>
+</body>
+</html>

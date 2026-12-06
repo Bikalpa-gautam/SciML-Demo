@@ -41,6 +41,20 @@ from CODEBRIM patches, so some answers are wrong: that is honest and good for th
 The photo is prepared exactly as in training: the whole photo is squeezed to 256 × 256 (bicubic, like Pillow),
 then the centre 224 × 224 is taken.
 
+### Second page: "How sure is the network?" (`measures.html`, added 6 Dec 2026)
+
+A page for the first question of the final talk (is cross-entropy the right measure?), linked from the top of the demo.
+
+1. **What does one wrong answer cost?** A slider sets how sure the network is of a wrong answer (50 % to 99.99 %).
+   The plot and the table show the cost of this one answer in three measures: the error (always 1), the Brier score
+   (2p², at most 2) and the cross-entropy (−ln(1 − p), no upper limit), and how many right answers given with 90 %
+   confidence cost as much cross-entropy. Only the formulas, no network.
+2. **Six measures over 150 epochs.** Error rate, balanced error, MCC, cross-entropy, Brier score and calibration error
+   (ECE) of both networks after every training epoch, with an epoch slider and the best epoch of each measure. These
+   are the saved validation measures of notebook 05 (3,129 synthetic validation images, trained with cross-entropy,
+   seed 0), exported to `measures/history.json` by `scripts/export_measures_json.py` of the project; nothing is trained
+   or computed again in the browser. Links can open a measure and epoch directly, e.g. `measures.html?measure=val_error&epoch=40`.
+
 ## Ideas for the class
 
 - Click the examples. Some are right and some are wrong (for example, the "rust + spalling" photo gets "crack + spalling").
@@ -92,6 +106,7 @@ The supervisor agreed on 22 Nov 2026 to publish the demo with the trained networ
 | File | What it is |
 |---|---|
 | `index.html`, `style.css`, `app.js` | the page (plain HTML / CSS / JavaScript, no build step) |
+| `measures.html`, `measures.js`, `measures/history.json` | the second page, "How sure is the network?" (six measures per epoch, cost of one wrong answer) |
 | `models/*.onnx` | the 6 networks: 4 copied from `presentation/models/` (exported 25 Oct 2026), 2 CODEBRIM networks from `submission/models/codebrim_*` (exported 6 Dec 2026 by `scripts/export_codebrim_onnx.py`) |
 | `ort/` | ONNX Runtime Web 1.20.1 (MIT licence, Microsoft), the engine that runs `.onnx` files in the browser |
 | `examples/` | 8 dacl10k test photos (resized to at most 1280 px) and `examples.json` with their annotations |

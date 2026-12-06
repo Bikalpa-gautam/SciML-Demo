@@ -60,9 +60,31 @@ figcaption { margin-top: 10px; font-size: 15px; }
 .status.error { color: #b00020; }
 .foot { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 14px; padding-bottom: 32px; font-size: 13px; }
 
+/* measures.html */
+a { color: var(--blue); }
+.block { margin: 8px 0 44px; }
+.block h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; }
+.block p { margin: 6px 0; }
+.block .small { font-size: 14px; }
+.slider { display: flex; align-items: center; gap: 14px; margin: 16px 0; flex-wrap: wrap; }
+.slider input[type="range"] { flex: 1 1 240px; accent-color: var(--blue); }
+.slider output { min-width: 80px; font-weight: 600; font-variant-numeric: tabular-nums; }
+canvas.plot { display: block; width: 100%; touch-action: none; }
+.two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+table.readout { border-collapse: collapse; margin: 4px 0 10px; font-variant-numeric: tabular-nums; }
+table.readout th, table.readout td { padding: 5px 14px 5px 0; text-align: right; border-bottom: 1px solid var(--line); }
+table.readout th:first-child, table.readout td:first-child { text-align: left; }
+table.readout th { font-weight: 600; border-bottom-color: var(--ink); }
+.key { display: inline-block; width: 18px; height: 3px; margin-right: 8px; vertical-align: middle; }
+.legend { display: flex; flex-wrap: wrap; gap: 22px; margin: 4px 0 6px; font-size: 15px; }
+.legend i { display: inline-block; width: 22px; height: 3px; margin-right: 6px; vertical-align: middle; }
+.legend i.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+#measureTabs { margin: 14px 0 8px; }
+
 @media (max-width: 760px) {
   .examples { grid-template-columns: repeat(4, 1fr); }
   .result { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .two { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
 @media (max-width: 600px) {
   .cards { grid-template-columns: 1fr; }
