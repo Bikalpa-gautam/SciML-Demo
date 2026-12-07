@@ -60,7 +60,7 @@ then the centre 224 × 224 is taken.
 - Browsers allow the camera only on secure pages: the Netlify site (`https://`) and `http://localhost:8000/` both work.
   Opening the offline demo from another device in the network (`http://192.168.…`) does **not** give camera access.
 
-### Second page: "How sure is the network?" (`measures.html`, added 6 Dec 2026)
+### Second page: "Error measures" (`measures.html`, added 6 Dec 2026)
 
 A page for the first question of the final talk (is cross-entropy the right measure?), linked from the top of the demo.
 
@@ -135,7 +135,7 @@ The supervisor agreed on 22 Nov 2026 to publish the demo with the trained networ
 | File | What it is |
 |---|---|
 | `index.html`, `style.css`, `app.js` | the page (plain HTML / CSS / JavaScript, no build step), including the live camera |
-| `measures.html`, `measures.js`, `measures/history.json` | the second page, "How sure is the network?" (six measures per epoch, cost of one wrong answer) |
+| `measures.html`, `measures.js`, `measures/history.json` | the second page, "Error measures" (six measures per epoch, cost of one wrong answer) |
 | `models/*.onnx` | the 6 networks: 4 copied from `presentation/models/` (exported 25 Oct 2026), 2 CODEBRIM networks from `submission/models/codebrim_*` (exported 6 Dec 2026 by `scripts/export_codebrim_onnx.py`) |
 | `ort/` | ONNX Runtime Web 1.20.1 (MIT licence, Microsoft), the engine that runs `.onnx` files in the browser |
 | `examples/` | 8 dacl10k test photos (resized to at most 1280 px) and `examples.json` with their annotations |

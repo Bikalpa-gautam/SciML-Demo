@@ -1,5 +1,5 @@
 "use strict";
-// "How sure is the network?" page: two small interactive plots, drawn on <canvas>, no libraries.
+// "Error measures" page: two small interactive plots, drawn on <canvas>, no libraries.
 // Part 1 uses only the formulas of the three measures. Part 2 shows the saved validation measures of the
 // project (measures/history.json, exported from the training history; nothing is trained here).
 
@@ -16,7 +16,7 @@ const MEASURES = [
   { key: "val_MCC", name: "MCC", best: "max",
     text: "Matthews correlation between the answers and the truth: 1 is perfect, 0 is guessing. Higher is better." },
   { key: "val_NLL", name: "Cross-entropy", best: "min",
-    text: "Our training loss, measured on the validation images. It is lowest early and then rises again: the U. " +
+    text: "Our training loss, measured on the validation images. It is lowest early and then rises again. " +
           "The answers do not get worse (look at the error rate); the network becomes over-confident." },
   { key: "val_Brier", name: "Brier score", best: "min",
     text: "Squared distance between the probabilities and the truth. It also punishes over-confidence, " +

@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>How Sure Is the Network?</title>
-  <meta name="description" content="Six ways to score a neural network: what one confident mistake costs, and how the six measures change over 150 training epochs.">
+  <title>Error Measures</title>
+  <meta name="description" content="Error rate, cross-entropy, Brier score and calibration error of the two networks, over 150 training epochs.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="wrap top">
-    <h1>How Sure Is the Network?</h1>
+    <h1>Error Measures</h1>
     <p>Bikalpa Gautam · <a href="./">back to the demo</a></p>
   </header>
 
   <main class="wrap">
     <section class="block" aria-labelledby="h-one">
-      <h2 id="h-one">1 · What does one wrong answer cost?</h2>
-      <p>The photo shows rust, but the network answers crack. Move the slider: how sure is the network of its wrong answer?</p>
+      <h2 id="h-one">1 · Cost of one wrong answer</h2>
+      <p>The photo shows rust and the network answers crack. Set how sure the network is of this wrong answer.</p>
       <div class="slider">
         <label for="conf">Confidence in the wrong answer</label>
         <input id="conf" type="range" min="0" max="1000" step="1" value="560">
@@ -40,8 +40,8 @@
     </section>
 
     <section class="block" aria-labelledby="h-two">
-      <h2 id="h-two">2 · Six measures over 150 epochs</h2>
-      <p>Pick a measure, then drag the epoch slider (or the chart). Validation on 3,129 synthetic images, both networks trained with cross-entropy, seed 0.</p>
+      <h2 id="h-two">2 · Measures during training</h2>
+      <p>Validation set: 3,129 synthetic images. Both networks trained with cross-entropy, seed 0.</p>
       <nav class="tabs" id="measureTabs" role="tablist" aria-label="Measure"></nav>
       <div class="legend"><span><i style="background:#c62828"></i>Own CNN</span><span><i style="background:#1f5fa8"></i>ResNet-18</span><span><i class="dot"></i>best epoch</span></div>
       <canvas id="chart" class="plot" role="img" aria-label="Measure per epoch for both networks"></canvas>
