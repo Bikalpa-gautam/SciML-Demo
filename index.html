@@ -21,17 +21,30 @@
     </nav>
 
     <section class="pick">
-      <label class="upload" id="drop">
-        <input id="file" type="file" accept="image/*" hidden>
-        <span class="button">Upload photo</span>
-        <span>or drop / paste an image</span>
-      </label>
+      <div class="sources">
+        <label class="upload" id="drop">
+          <input id="file" type="file" accept="image/*" hidden>
+          <span class="button">Upload photo</span>
+          <span>or drop / paste an image</span>
+        </label>
+        <button type="button" id="camera" class="button ghost" aria-pressed="false">Live camera</button>
+      </div>
       <div id="examples" class="examples" aria-label="Examples"></div>
     </section>
 
     <section id="result" class="result" hidden aria-live="polite">
       <figure>
         <img id="photo" alt="Selected photo">
+        <div id="live" class="live" hidden>
+          <video id="video" playsinline muted aria-label="Live camera picture"></video>
+          <span class="aim" aria-hidden="true"></span>
+        </div>
+        <div id="cameraBar" class="camera-bar" hidden>
+          <button type="button" id="capture" class="button">Take photo</button>
+          <button type="button" id="flip" class="link" hidden>Switch camera</button>
+          <button type="button" id="stopCam" class="link">Stop camera</button>
+        </div>
+        <p id="liveInfo" class="live-info" hidden></p>
         <figcaption id="truth" hidden></figcaption>
       </figure>
       <div id="cards" class="cards"></div>

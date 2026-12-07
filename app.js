@@ -7,6 +7,7 @@
    2. Both networks of the chosen tab run on it (own CNN and ResNet-18).
    3. The probabilities are shown as bars (the tick on a bar = decision threshold tuned on validation photos).
    Three tabs: networks trained on dacl10k bridge photos, on CODEBRIM close-ups, and on synthetic images.
+   Live camera (7 Dec 2026): the same steps run on every camera frame, see the "live camera" part below.
 */
 "use strict";
 
@@ -115,26 +116,21 @@ function resizeBicubic(rgba, w, h, outW, outH) {   // RGBA bytes -> RGB bytes, h
   return out;
 }
 
-async function prepare(blob) {
-  const bitmap = await createImageBitmap(blob, { imageOrientation: "from-image" });
-  let w = bitmap.width, h = bitmap.height;
-  // Training read JPEGs with Pillow's draft mode (decoded 2x, 4x or 8x smaller, but still >= 256 px).
-  // Do the same; also shrink very large PNGs first so the page stays fast.
-  let f = 1;
-  if (blob.type === "image/jpeg") {
-    const fit = Math.min(Math.floor(w / 256), Math.floor(h / 256));
-    for (const c of [8, 4, 2]) { if (fit >= c) { f = c; break; } }
-  } else if (Math.min(w, h) > 2048) {
-    f = Math.min(w, h) / 1024;          // only to keep very large PNG files fast
-  }
+function draftFactor(w, h) {       // Pillow's JPEG draft mode: decode 2x, 4x or 8x smaller, but still >= 256 px
+  const fit = Math.min(Math.floor(w / 256), Math.floor(h / 256));
+  for (const c of [8, 4, 2]) { if (fit >= c) return c; }
+  return 1;
+}
+
+// Draws a picture (photo or camera frame) f times smaller on a canvas and turns it into the network input.
+function toTensor(source, w, h, f, canvas = document.createElement("canvas")) {
   const dw = Math.ceil(w / f), dh = Math.ceil(h / f);
-  const canvas = document.createElement("canvas");
-  canvas.width = dw; canvas.height = dh;
+  if (canvas.width !== dw) canvas.width = dw;
+  if (canvas.height !== dh) canvas.height = dh;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(bitmap, 0, 0, dw, dh);
-  bitmap.close();
+  ctx.drawImage(source, 0, 0, dw, dh);
   const rgb256 = resizeBicubic(ctx.getImageData(0, 0, dw, dh).data, dw, dh, 256, 256);
 
   // centre 224 x 224 crop -> float32, channels first, values 0..1
@@ -146,6 +142,18 @@ async function prepare(blob) {
     }
   }
   return new ort.Tensor("float32", data, [1, 3, S, S]);
+}
+
+async function prepare(blob) {
+  const bitmap = await createImageBitmap(blob, { imageOrientation: "from-image" });
+  const w = bitmap.width, h = bitmap.height;
+  // Training read JPEGs with Pillow's draft mode. Do the same; also shrink very large PNGs first so the page stays fast.
+  let f = 1;
+  if (blob.type === "image/jpeg") f = draftFactor(w, h);
+  else if (Math.min(w, h) > 2048) f = Math.min(w, h) / 1024;   // only to keep very large PNG files fast
+  const tensor = toTensor(bitmap, w, h, f);
+  bitmap.close();
+  return tensor;
 }
 
 // ---------------------------------------------------------------- 2. running the networks
@@ -283,6 +291,7 @@ async function run() {
 }
 
 async function useImage(blob, truth) {
+  stopCamera();
   $("result").hidden = false;
   $("photo").src = URL.createObjectURL(blob);
   const t = $("truth");
@@ -311,6 +320,130 @@ function setMode(m) {
   MODES[m].models.forEach((model) => getSession(model.file));   // start loading in the background
   run();                           // the photo on screen stays; it is analysed by this tab's networks
   return showExamples(MODES[m].examples);
+}
+
+// ---------------------------------------------------------------- live camera (added 7 Dec 2026)
+// The camera picture is analysed over and over. Each frame is prepared exactly like a photo (a camera frame
+// is treated like a JPEG, so it is first drawn 2x, 4x or 8x smaller), then both networks of the tab run on it.
+// The bars show the mean of the last few frames, so they do not jump with every small hand movement.
+// The camera needs a secure page: the Netlify site (https://) or http://localhost both work.
+const AVERAGE_OF = 5;              // frames
+const live = { stream: null, id: 0, facing: "environment", mode: null, history: [], done: [] };
+const frameCanvas = document.createElement("canvas");
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+function cameraError(err) {
+  if (err.name === "NotAllowedError" || err.name === "SecurityError")
+    return "The camera was blocked. Allow it in the browser (the icon next to the address) and try again.";
+  if (err.name === "NotFoundError" || err.name === "OverconstrainedError") return "No camera was found on this device.";
+  if (err.name === "NotReadableError") return "The camera is in use by another program. Close it and try again.";
+  return "The camera could not be started (" + err.message + ").";
+}
+
+async function startCamera(facing = live.facing) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setStatus("This browser cannot use the camera here. The camera works only on https:// pages or on localhost.", true);
+    return;
+  }
+  stopCamera();
+  const id = ++live.id;
+  runId++;                         // a photo that is still being analysed is not shown any more
+  current = null;
+  clearActive();
+  setStatus("Starting the camera …");
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+    });
+  } catch (err) {
+    if (id === live.id) setStatus(cameraError(err), true);
+    return;
+  }
+  if (id !== live.id) { stream.getTracks().forEach((t) => t.stop()); return; }   // stopped while the browser asked
+  live.stream = stream; live.facing = facing; live.mode = null; live.done = [];
+  const video = $("video");
+  video.srcObject = stream;
+  video.play().catch(() => {});    // a muted video may always play; the loop waits for the first frame anyway
+  $("result").hidden = false;
+  $("photo").hidden = true; $("truth").hidden = true;
+  $("live").hidden = false; $("cameraBar").hidden = false; $("liveInfo").hidden = false;
+  $("liveInfo").textContent = "Live …";
+  $("camera").setAttribute("aria-pressed", "true");
+  setStatus("");
+  // "Switch camera" only if there is more than one (phones: back and front)
+  navigator.mediaDevices.enumerateDevices()
+    .then((d) => { if (id === live.id) $("flip").hidden = d.filter((x) => x.kind === "videoinput").length < 2; })
+    .catch(() => {});
+  liveLoop(id);
+}
+
+function stopCamera() {
+  live.id++;                       // ends the loop and any start that is still waiting for the browser
+  if (live.stream) live.stream.getTracks().forEach((t) => t.stop());
+  const wasLive = live.stream !== null;
+  live.stream = null;
+  $("video").srcObject = null;
+  $("live").hidden = true; $("cameraBar").hidden = true; $("liveInfo").hidden = true;
+  $("photo").hidden = false;
+  $("camera").setAttribute("aria-pressed", "false");
+  if (wasLive && !current) { $("result").hidden = true; $("cards").replaceChildren(); }
+}
+
+function meanOf(list) {            // element-wise mean of several probability lists
+  return list[0].map((_, j) => list.reduce((s, p) => s + p[j], 0) / list.length);
+}
+
+async function liveLoop(id) {
+  const video = $("video");
+  while (id === live.id) {
+    if (video.readyState < 2 || !video.videoWidth) { await nextFrame(); continue; }
+    const m = mode, cfg = MODES[m];
+    if (live.mode !== m) {         // new tab: start the mean again and show "Analysing …" / download progress
+      live.mode = m;
+      live.history = cfg.models.map(() => []);
+      $("cards").replaceChildren(...cfg.models.map(placeholder));
+      showProgress();
+    }
+    const w = video.videoWidth, h = video.videoHeight;
+    const tensor = toTensor(video, w, h, draftFactor(w, h), frameCanvas);
+    const probs = [];
+    try {
+      for (const model of cfg.models) probs.push((await predict(model, tensor)).probs);
+    } catch (err) {
+      if (id === live.id) {
+        stopCamera();
+        setStatus("Something went wrong: " + err.message + ". Start the camera again to retry.", true);
+      }
+      return;
+    }
+    if (id !== live.id) return;
+    if (m !== mode) continue;      // the tab was changed during this frame
+    cfg.models.forEach((_, k) => {
+      const hist = live.history[k];
+      hist.push(probs[k]);
+      if (hist.length > AVERAGE_OF) hist.shift();
+    });
+    $("cards").replaceChildren(...cfg.models.map((model, k) => card(model, cfg, { probs: meanOf(live.history[k]) })));
+
+    live.done.push(performance.now());
+    if (live.done.length > 10) live.done.shift();
+    const n = live.done.length;
+    const fps = n > 1 ? ((n - 1) * 1000) / (live.done[n - 1] - live.done[0]) : 0;
+    $("liveInfo").textContent = (fps ? `Live · ${fps.toFixed(1)} frames per second · ` : "Live · ") +
+      `bars = mean of the last ${AVERAGE_OF} frames · the networks look at the area inside the white frame`;
+    await nextFrame();
+  }
+}
+
+function capture() {               // "Take photo": keep this frame and analyse it like an uploaded photo
+  const video = $("video");
+  if (!video.videoWidth) return;
+  const c = document.createElement("canvas");
+  c.width = video.videoWidth; c.height = video.videoHeight;
+  c.getContext("2d").drawImage(video, 0, 0);
+  c.toBlob((blob) => { if (blob) useImage(blob, null); }, "image/jpeg", 0.92);
 }
 
 // ---------------------------------------------------------------- example pictures (each tab has its own set)
@@ -361,6 +494,11 @@ async function init() {
     const item = [...(e.clipboardData || {}).items || []].find((x) => x.type.startsWith("image/"));
     if (item) { clearActive(); useImage(item.getAsFile(), null); }
   });
+  $("camera").addEventListener("click", () => (live.stream ? stopCamera() : startCamera()));
+  $("capture").addEventListener("click", capture);
+  $("flip").addEventListener("click", () => startCamera(live.facing === "user" ? "environment" : "user"));
+  $("stopCam").addEventListener("click", stopCamera);
+  document.addEventListener("visibilitychange", () => { if (document.hidden && live.stream) stopCamera(); });   // save battery
 
   // first tab: ?mode=codebrim or ?mode=synthetic in the address, otherwise the dacl10k tab
   const params = new URLSearchParams(location.search);
@@ -368,6 +506,7 @@ async function init() {
   $("status").dataset.loading = "1";
   await setMode(start);
   if (params.has("example")) $("examples").children[Number(params.get("example")) - 1]?.click();   // e.g. ?example=6
+  else if (params.has("camera")) startCamera();   // ?camera opens the live camera directly (e.g. from a QR code)
   try {
     await Promise.all(MODES[start].models.map((m) => getSession(m.file)));
     if ($("status").dataset.loading) setStatus("");    // do not wipe a message that came later
