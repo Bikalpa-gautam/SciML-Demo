@@ -1,6 +1,6 @@
 # Concrete defect recognition: live demo website
 
-Upload a photo of concrete. Our **own CNN** and the fine-tuned **ResNet-18** say which defects they see,
+Upload a photo of concrete, or point the camera at it. Our **own CNN** and the fine-tuned **ResNet-18** say which defects they see,
 side by side: trained on whole bridge photos (**dacl10k**: crack, rust, spalling), on close-ups (**CODEBRIM**:
 background, crack, spallation, efflorescence, exposed bars, corrosion stain) or on synthetic images.
 Everything runs **inside the browser** (ONNX Runtime Web).
@@ -17,6 +17,7 @@ because browsers do not allow a page opened from the disk to load the network fi
 Useful addresses:
 - `http://localhost:8000/?example=6` opens example 6 directly (1–8, in the order shown on the page).
 - `http://localhost:8000/?mode=codebrim` or `?mode=synthetic` starts in that tab (combine: `?mode=codebrim&example=5`).
+- `http://localhost:8000/?camera` opens the live camera directly (combine: `?mode=codebrim&camera`; handy for a QR code in the slides).
 
 ## What it shows
 
@@ -41,6 +42,24 @@ from CODEBRIM patches, so some answers are wrong: that is honest and good for th
 The photo is prepared exactly as in training: the whole photo is squeezed to 256 × 256 (bicubic, like Pillow),
 then the centre 224 × 224 is taken.
 
+### Live camera (added 7 Dec 2026)
+
+**Live camera** next to *Upload photo* runs both networks of the chosen tab on the camera picture, again and again
+(phones open the back camera; *Switch camera* appears when there is more than one).
+
+- Every frame is prepared exactly like an uploaded photo: it is treated like a JPEG (drawn 2×, 4× or 8× smaller, still
+  at least 256 px), squeezed to 256 × 256 (bicubic), then the centre 224 × 224 is taken. The **white frame** on the
+  video marks this centre part (87.5 % of the width and height); the networks see nothing outside it.
+- The bars and the verdict use the **mean of the last 5 frames**, so they do not jump with every small hand movement.
+  The thresholds are the same as for photos. Switching the tab starts the mean again.
+- Speed: both networks one after the other, about 5 frames per second on a laptop (headless Chrome, one thread).
+  The read-out under the video shows the current rate.
+- **Take photo** keeps the current frame (saved as JPEG) and analyses it like an uploaded photo, without the mean.
+- The camera stops with *Stop camera*, when a photo or example is chosen, and when the browser tab is hidden.
+  Nothing is recorded or sent anywhere; the frames are only analysed in the browser.
+- Browsers allow the camera only on secure pages: the Netlify site (`https://`) and `http://localhost:8000/` both work.
+  Opening the offline demo from another device in the network (`http://192.168.…`) does **not** give camera access.
+
 ### Second page: "How sure is the network?" (`measures.html`, added 6 Dec 2026)
 
 A page for the first question of the final talk (is cross-entropy the right measure?), linked from the top of the demo.
@@ -64,6 +83,8 @@ A page for the first question of the final talk (is cross-entropy the right meas
 - Open the **CODEBRIM** tab and click the close-ups, then upload a whole photo there: networks trained on close-ups
   expect a close-up.
 - Upload a phone photo of a wall or bridge (or paste one with Ctrl + V).
+- Open the page on a phone and use **Live camera** on a real wall: move closer and further away in the CODEBRIM tab
+  (close-ups) and in the dacl10k tab (whole photos) and watch how the answers change.
 
 ## Checks that were done (22 Nov 2026)
 
@@ -80,6 +101,14 @@ A page for the first question of the final talk (is cross-entropy the right meas
 - Browser (Microsoft Edge, `?selftest`) vs Python, all 6 networks on all 16 example pictures (8 photos + 8 close-ups):
   **the same decision in 96 of 96 cases**. On the close-ups the probabilities agree to within 0.0004 (they are small
   enough that no reduced-size decoding happens); on the whole photos the differences are as described above.
+
+## Checks for the live camera (7 Dec 2026)
+
+- The photo preparation was moved into one function shared by photos and camera frames. `?selftest` before and after
+  the change: all 6 networks on all 16 example pictures give **exactly the same probabilities** (largest difference 0).
+- Headless Chrome with a fake camera streaming a close-up (1280 × 720): live mode, switching tabs while live,
+  *Take photo* and *Stop camera* work without errors. Live, captured and uploaded versions of the same picture give the
+  same decisions for both CODEBRIM networks (probabilities within 0.16; the video stream is compressed, the photo is not).
 
 ## Online (Netlify)
 
@@ -105,7 +134,7 @@ The supervisor agreed on 22 Nov 2026 to publish the demo with the trained networ
 
 | File | What it is |
 |---|---|
-| `index.html`, `style.css`, `app.js` | the page (plain HTML / CSS / JavaScript, no build step) |
+| `index.html`, `style.css`, `app.js` | the page (plain HTML / CSS / JavaScript, no build step), including the live camera |
 | `measures.html`, `measures.js`, `measures/history.json` | the second page, "How sure is the network?" (six measures per epoch, cost of one wrong answer) |
 | `models/*.onnx` | the 6 networks: 4 copied from `presentation/models/` (exported 25 Oct 2026), 2 CODEBRIM networks from `submission/models/codebrim_*` (exported 6 Dec 2026 by `scripts/export_codebrim_onnx.py`) |
 | `ort/` | ONNX Runtime Web 1.20.1 (MIT licence, Microsoft), the engine that runs `.onnx` files in the browser |
