@@ -3,27 +3,19 @@
 // Part 1 uses only the formulas of the three measures. Part 2 shows the saved validation measures of the
 // project (measures/history.json, exported from the training history; nothing is trained here).
 
-const INK = "#111111", GRID = "#dddddd", RED = "#c62828", BLUE = "#1f5fa8", GREEN = "#2e7d32";
+const INK = "#000000", GRID = "#c8c8c8", RED = "#cc0000", BLUE = "#0000cc", GREEN = "#008000";   // classic plot colours
+const FONT = "14px 'Times New Roman', Times, serif";
 const NETS = [
   { key: "own_cnn", name: "Own CNN", color: RED },
   { key: "resnet18", name: "ResNet-18", color: BLUE },
 ];
 const MEASURES = [
-  { key: "val_error", name: "Error rate", best: "min",
-    text: "Share of wrong answers. It only looks at the decisions, and both networks keep improving until late in the training." },
-  { key: "val_balanced_error", name: "Balanced error", best: "min",
-    text: "The error rate with every class weighted the same, so a rare class counts as much as a common one." },
-  { key: "val_MCC", name: "MCC", best: "max",
-    text: "Matthews correlation between the answers and the truth: 1 is perfect, 0 is guessing. Higher is better." },
-  { key: "val_NLL", name: "Cross-entropy", best: "min",
-    text: "Our training loss, measured on the validation images. It is lowest early and then rises again. " +
-          "The answers do not get worse (look at the error rate); the network becomes over-confident." },
-  { key: "val_Brier", name: "Brier score", best: "min",
-    text: "Squared distance between the probabilities and the truth. It also punishes over-confidence, " +
-          "but one answer can never cost more than 2." },
-  { key: "val_ECE", name: "Calibration error (ECE)", best: "min",
-    text: "Gap between how sure the network is and how often it is right (10 bins). Small early in the training, " +
-          "then it grows: over-confidence." },
+  { key: "val_error", name: "Error rate", best: "min" },
+  { key: "val_balanced_error", name: "Balanced error", best: "min" },
+  { key: "val_MCC", name: "MCC", best: "max" },
+  { key: "val_NLL", name: "Cross-entropy", best: "min" },
+  { key: "val_Brier", name: "Brier score", best: "min" },
+  { key: "val_ECE", name: "Calibration error (ECE)", best: "min" },
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -38,7 +30,7 @@ function setupCanvas(cv, cssHeight) {
   cv.height = Math.round(cssHeight * dpr);
   const ctx = cv.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.font = "13px 'Segoe UI', system-ui, Arial, sans-serif";
+  ctx.font = FONT;
   ctx.lineJoin = "round";
   return { ctx, w, h: cssHeight };
 }
@@ -55,12 +47,16 @@ function decimalsFor(step) {
   return Math.max(0, Math.min(4, -Math.floor(Math.log10(step) + 1e-9)));
 }
 
+function frame(ctx, x0, y0, x1, y1) {   // black box around the plot area, dotted grid inside
+  ctx.setLineDash([]); ctx.strokeStyle = INK; ctx.lineWidth = 1;
+  ctx.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0, y1 - y0);
+}
+
 // ------------------------------------------------------------------------------------------------- part 1
 // slider 0..1000 -> confidence p in the wrong answer from 50 % to 99.99 %, evenly spaced in -log10(1 - p)
 const U0 = Math.log10(2), U1 = 4;
 const uOf = (s) => U0 + (s / 1000) * (U1 - U0);
 const pOf = (u) => 1 - Math.pow(10, -u);
-const COST_RIGHT_90 = -Math.log(0.9);          // cross-entropy of a right answer given with 90 % confidence
 
 function pctText(p) {
   const d = p < 0.99 ? 0 : p < 0.999 ? 1 : 2;
@@ -69,22 +65,15 @@ function pctText(p) {
 
 function drawCost() {
   const u = uOf(+$("conf").value), p = pOf(u);
-  const ce = -Math.log(1 - p), brier = 2 * p * p;
   $("confOut").textContent = pctText(p);
-  $("cErr").textContent = "1";
-  $("cBrier").textContent = brier.toFixed(2);
-  $("cCE").textContent = ce.toFixed(2);
-  const n = ce / COST_RIGHT_90;
-  $("equiv").textContent = "In cross-entropy, this one mistake costs as much as " +
-    (n < 10 ? n.toFixed(1) : Math.round(n)) + " right answers given with 90" + NBSP + "% confidence.";
 
-  const { ctx, w, h } = setupCanvas($("costPlot"), 290);
+  const { ctx, w, h } = setupCanvas($("costPlot"), 320);
   const L = 44, R = 30, T = 22, B = 46, Y1 = 10;
   const xs = (uu) => L + ((uu - U0) / (U1 - U0)) * (w - L - R);
   const ys = (v) => T + (1 - Math.min(v, Y1) / Y1) * (h - T - B);
   ctx.clearRect(0, 0, w, h);
   // grid and axes
-  ctx.strokeStyle = GRID; ctx.lineWidth = 1; ctx.fillStyle = INK;
+  ctx.strokeStyle = GRID; ctx.lineWidth = 1; ctx.fillStyle = INK; ctx.setLineDash([1, 3]);
   ctx.textAlign = "right"; ctx.textBaseline = "middle";
   for (let v = 0; v <= Y1; v += 2) {
     ctx.beginPath(); ctx.moveTo(L, ys(v)); ctx.lineTo(w - R, ys(v)); ctx.stroke();
@@ -97,15 +86,16 @@ function drawCost() {
   });
   ctx.fillText("confidence in the wrong answer", L + (w - L - R) / 2, h - B + 26);
   ctx.textAlign = "left";
-  ctx.fillText("cost of this one answer", L, 2);
+  ctx.fillText("cost", L, 2);
+  frame(ctx, L, T, w - R, h - B);
   // the three curves
   const curves = [
-    { color: INK, f: () => 1 },
-    { color: GREEN, f: (pp) => 2 * pp * pp },
-    { color: BLUE, f: (pp) => -Math.log(1 - pp) },
+    { name: "Error", color: INK, f: () => 1 },
+    { name: "Brier score", color: GREEN, f: (pp) => 2 * pp * pp },
+    { name: "Cross-entropy", color: BLUE, f: (pp) => -Math.log(1 - pp) },
   ];
   curves.forEach((c) => {
-    ctx.strokeStyle = c.color; ctx.lineWidth = 2.4; ctx.beginPath();
+    ctx.strokeStyle = c.color; ctx.lineWidth = 1.8; ctx.beginPath();
     for (let k = 0; k <= 200; k++) {
       const uu = U0 + (k / 200) * (U1 - U0), x = xs(uu), y = ys(c.f(pOf(uu)));
       k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
@@ -116,8 +106,20 @@ function drawCost() {
   ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
   ctx.beginPath(); ctx.moveTo(xs(u), T); ctx.lineTo(xs(u), h - B); ctx.stroke(); ctx.setLineDash([]);
   curves.forEach((c) => {
-    ctx.fillStyle = c.color; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(xs(u), ys(c.f(p)), 5.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = c.color;
+    ctx.beginPath(); ctx.arc(xs(u), ys(c.f(p)), 4, 0, 2 * Math.PI); ctx.fill();
+  });
+  // legend box, top left inside the plot, with the cost at the chosen confidence
+  const lx = L + 12, ly = T + 10, lh = 20, lw = 190;
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(lx, ly, lw, lh * curves.length + 8);
+  ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.strokeRect(lx + 0.5, ly + 0.5, lw, lh * curves.length + 8);
+  ctx.textBaseline = "middle";
+  curves.forEach((c, k) => {
+    const y = ly + 4 + lh * k + lh / 2;
+    ctx.strokeStyle = c.color; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(lx + 8, y); ctx.lineTo(lx + 30, y); ctx.stroke();
+    ctx.fillStyle = INK; ctx.textAlign = "left"; ctx.fillText(c.name, lx + 38, y);
+    ctx.textAlign = "right"; ctx.fillText(c.f(p).toFixed(2), lx + lw - 8, y);
   });
 }
 
@@ -153,7 +155,7 @@ function drawChart() {
   const { ticks, step } = niceTicks(lo, hi, 5);
   const ys = (v) => g.T + (1 - (v - lo) / (hi - lo)) * (h - g.T - g.B);
   ctx.clearRect(0, 0, w, h);
-  ctx.strokeStyle = GRID; ctx.lineWidth = 1; ctx.fillStyle = INK;
+  ctx.strokeStyle = GRID; ctx.lineWidth = 1; ctx.fillStyle = INK; ctx.setLineDash([1, 3]);
   ctx.textAlign = "right"; ctx.textBaseline = "middle";
   const d = decimalsFor(step);
   ticks.forEach((t) => {
@@ -166,18 +168,16 @@ function drawChart() {
     ctx.fillText(String(e), g.xs(e), h - g.B + 6);
   });
   ctx.fillText("epoch (log scale)", g.L + (w - g.L - g.R) / 2, h - g.B + 24);
+  frame(ctx, g.L, g.T, w - g.R, h - g.B);
   // lines, best epochs, selected epoch
-  const rows = [];
   NETS.forEach((n) => {
     const v = HIST.networks[n.key][measure];
-    ctx.strokeStyle = n.color; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.strokeStyle = n.color; ctx.lineWidth = 1.5; ctx.beginPath();
     v.forEach((val, k) => { const x = g.xs(k + 1), y = ys(val); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
     ctx.stroke();
     const kb = bestIndex(v, m.best);
-    ctx.fillStyle = n.color; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(g.xs(kb + 1), ys(v[kb]), 6, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
-    rows.push(`<tr><td style="color:${n.color};font-weight:600">${n.name}</td><td>${fmt(v[i])}</td>` +
-              `<td>${fmt(v[kb])}</td><td>${kb + 1}</td></tr>`);
+    ctx.fillStyle = n.color;
+    ctx.beginPath(); ctx.arc(g.xs(kb + 1), ys(v[kb]), 5, 0, 2 * Math.PI); ctx.fill();
   });
   ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
   ctx.beginPath(); ctx.moveTo(g.xs(epoch), g.T); ctx.lineTo(g.xs(epoch), h - g.B); ctx.stroke(); ctx.setLineDash([]);
@@ -187,11 +187,6 @@ function drawChart() {
     ctx.beginPath(); ctx.arc(g.xs(epoch), ys(v), 4.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
   });
   $("epochOut").textContent = String(epoch);
-  $("atHead").textContent = "At epoch " + epoch;
-  $("readout").innerHTML = rows.join("");
-  const b = document.createElement("b");
-  b.textContent = m.name + ". ";
-  $("lesson").replaceChildren(b, document.createTextNode(m.text + (m.best === "max" ? "" : " Lower is better.")));
 }
 
 function buildTabs() {

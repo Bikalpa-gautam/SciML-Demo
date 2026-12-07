@@ -62,7 +62,7 @@ then the centre 224 × 224 is taken.
 
 ### Second page: "Error measures" (`measures.html`, added 6 Dec 2026)
 
-A page for the first question of the final talk (is cross-entropy the right measure?), linked from the top of the demo.
+A page for the first question of the final talk (is cross-entropy the right measure?), linked from the top of the demo. Plots only, no explanatory text (serif headings, classic plot colours); the explanation is given in the talk.
 
 1. **What does one wrong answer cost?** A slider sets how sure the network is of a wrong answer (50 % to 99.99 %).
    The plot and the table show the cost of this one answer in three measures: the error (always 1), the Brier score
